@@ -40,3 +40,21 @@ jobs:
         with:
           name: pictures
           path: out
+  registry-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: automatio-co/registry
+          ref: feat/automatio-module
+      - uses: oven-sh/setup-bun@v2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: bun install
+      - run: bun x prettier --check registry/automatio-co && terraform fmt -check -recursive -diff registry/automatio-co
+      - run: go run ./cmd/readmevalidation
+      - run: cd registry/automatio-co/modules/automatio && terraform init -upgrade && terraform test && bun test main.test.ts
