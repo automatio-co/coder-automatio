@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  module:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: cd module && terraform init && terraform test
+  coder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: curl -fsSL https://coder.com/install.sh | sh
+      - name: Create a workspace from a template that uses the module
+        run: |
+          CODER_TELEMETRY_ENABLE=false coder server --access-url http://127.0.0.1:3000 --http-address 127.0.0.1:3000 > server.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://127.0.0.1:3000/healthz && break; sleep 2; done
+          password="$(openssl rand -base64 24)aA1!"
+          coder login http://127.0.0.1:3000 --first-user-username admin --first-user-email admin@example.com --first-user-password "$password" --first-user-trial=false
+          cp -r module e2e/template/automatio
+          coder templates push e2e -d e2e/template -y
+          coder create e2e --template e2e -y
+          coder ssh e2e --wait=yes -- 'bash -lc "command -v automatio; \$HOME/.local/bin/automatio --version"' | tee result.txt
+          grep -q "1.1.0" result.txt
+          echo "CODER_TOKEN=$(coder tokens create)" >> "$GITHUB_ENV"
+      - name: Pictures
+        run: |
+          mkdir out
+          npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          cp e2e/shot.mjs . && node shot.mjs
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: pictures
+          path: out
