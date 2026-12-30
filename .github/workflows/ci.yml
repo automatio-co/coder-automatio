@@ -33,7 +33,7 @@ jobs:
       - name: Pictures
         run: |
           mkdir out
-          npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1 >/dev/null && npx playwright install --with-deps chromium >/dev/null
+          npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1 >/dev/null
           cp e2e/shot.mjs . && node shot.mjs
       - if: always()
         uses: actions/upload-artifact@v5
